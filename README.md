@@ -168,7 +168,7 @@ com.devst.misgastos
 5. Abrir el proyecto en Android Studio, sincronizar Gradle y ejecutar en un dispositivo o emulador con **Android 12 o superior**.
 6. En el emulador, definir una ubicación en *Extended Controls → Location* para probar el GPS.
 
-**APK:** disponible en la sección [Releases](https://github.com/FNRVNGDNR/Wallet/releases) del repositorio, o generarlo con *Build → Build APK(s)*.
+**APK:** descarga directa en [`apk/MyWallet.apk`](apk/MyWallet.apk) (versión debug, Android 12 o superior). También se puede generar con *Build → Build APK(s)*.
 
 ---
 
