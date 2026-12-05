@@ -50,6 +50,10 @@ dependencies {
     implementation(libs.firebase.firestore)
     implementation(libs.firebase.auth)
 
+    // GPS (ubicación del dispositivo) y mapa OpenStreetMap (no requiere API key)
+    implementation(libs.play.services.location)
+    implementation(libs.osmdroid)
+
     testImplementation(libs.junit)
     androidTestImplementation(libs.ext.junit)
     androidTestImplementation(libs.espresso.core)

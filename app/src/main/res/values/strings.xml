@@ -29,7 +29,7 @@
     <string name="btn_actualizar">✏️ Actualizar</string>
     <string name="btn_eliminar">🗑️ Eliminar</string>
     <string name="total_gastado">Total gastado: $%1$s (%2$d registros)</string>
-    <string name="titulo_lista">Mis gastos (toca para editar, mantén para eliminar)</string>
+    <string name="titulo_lista">Mis gastos (toca para ver el detalle, mantén para eliminar)</string>
     <string name="sesion_cerrada">Sesión cerrada</string>
 
     <!-- Diálogo de confirmación al eliminar -->
@@ -37,6 +37,29 @@
     <string name="mensaje_eliminar">¿Seguro que quieres eliminar el gasto %1$s? Esta acción no se puede deshacer.</string>
     <string name="btn_confirmar_eliminar">Eliminar</string>
     <string name="btn_cancelar">Cancelar</string>
+
+    <!-- GPS y permisos -->
+    <string name="permiso_ubicacion_denegado">Sin permiso de ubicación: los gastos se guardarán sin ubicación</string>
+    <string name="gasto_sin_ubicacion">No se pudo obtener la ubicación; el gasto se guarda sin ella</string>
+
+    <!-- Detalle del gasto -->
+    <string name="titulo_detalle">Detalle del gasto</string>
+    <string name="detalle_info">%1$s · %2$s\nFecha: %3$s\nID: %4$s</string>
+    <string name="label_ubicacion">📍 Ubicación del gasto</string>
+    <string name="sin_ubicacion">Este gasto no tiene ubicación registrada</string>
+    <string name="label_boleta">🧾 Foto de la boleta</string>
+    <string name="label_acciones">Acciones</string>
+    <string name="btn_foto_boleta">📷 Fotografiar boleta</string>
+    <string name="btn_ver_en_maps">🗺️ Ver en Google Maps</string>
+    <string name="btn_compartir">📤 Compartir gasto</string>
+    <string name="btn_buscar_web">🔎 Buscar en la web</string>
+    <string name="btn_soporte">✉️ Contactar soporte</string>
+    <string name="btn_editar">✏️ Editar</string>
+    <string name="btn_volver">Volver</string>
+    <string name="foto_lista">Foto de la boleta capturada</string>
+    <string name="sin_app">No hay ninguna aplicación para realizar esta acción</string>
+    <string name="compartir_con">Compartir gasto con…</string>
+    <string name="asunto_soporte">Consulta sobre el gasto %1$s</string>
 
     <!-- Opciones del Spinner de categorías -->
     <string-array name="categorias">

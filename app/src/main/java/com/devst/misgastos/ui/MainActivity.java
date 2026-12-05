@@ -1,7 +1,11 @@
 package com.devst.misgastos.ui;
 
+import android.Manifest;
+import android.annotation.SuppressLint;
+import android.app.Activity;
 import android.app.DatePickerDialog;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
@@ -12,11 +16,17 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 import androidx.lifecycle.ViewModelProvider;
 
 import com.devst.misgastos.R; // Importa tu R
+import com.google.android.gms.location.FusedLocationProviderClient;
+import com.google.android.gms.location.LocationServices;
+import com.google.android.gms.location.Priority;
 import com.devst.misgastos.model.Gasto; // Importa tu modelo
 import com.devst.misgastos.viewmodel.AuthViewModel; // Importa tu ViewModel de sesión
 import com.devst.misgastos.viewmodel.MainViewModel; // Importa tu ViewModel
@@ -47,6 +57,28 @@ public class MainActivity extends AppCompatActivity {
     //Formato de pesos chilenos: 5990 -> 5.990
     private final NumberFormat formatoPesos = NumberFormat.getIntegerInstance(new Locale("es", "CL"));
 
+    //GPS: cliente de ubicación de Google Play Services
+    private FusedLocationProviderClient ubicacionClient;
+    //Ubicación del gasto cargado en el formulario (se conserva al Actualizar)
+    private Double latitudSeleccionada, longitudSeleccionada;
+
+    //PERMISOS: pide la ubicación en tiempo de ejecución
+    private final ActivityResultLauncher<String[]> permisoUbicacion =
+            registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), resultado -> {
+                if (!tienePermisoUbicacion()) {
+                    Toast.makeText(this, R.string.permiso_ubicacion_denegado, Toast.LENGTH_LONG).show();
+                }
+            });
+
+    //INTENT EXPLÍCITO con resultado: abre el detalle y recibe el ID si el usuario quiere editar
+    private final ActivityResultLauncher<Intent> detalleLauncher =
+            registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), resultado -> {
+                if (resultado.getResultCode() == Activity.RESULT_OK && resultado.getData() != null) {
+                    String idEditar = resultado.getData().getStringExtra(DetalleGastoActivity.EXTRA_ID);
+                    cargarEnFormulario(idEditar);
+                }
+            });
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -63,6 +95,8 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
 
+        ubicacionClient = LocationServices.getFusedLocationProviderClient(this);
+
         //Métodos para crear
         conexionVistas();
         configurarSpinners();
@@ -72,6 +106,13 @@ public class MainActivity extends AppCompatActivity {
 
         //Cargar los gastos del usuario desde Firestore
         viewModel.cargarGastos();
+
+        //Pedir permiso de ubicación (solo la primera vez)
+        if (!tienePermisoUbicacion()) {
+            permisoUbicacion.launch(new String[]{
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION});
+        }
     }
 
     //Conexión del XML a Java
@@ -127,7 +168,11 @@ public class MainActivity extends AppCompatActivity {
                 etFecha.setText(gasto.getFecha());
                 seleccionarEnSpinner(spCategoria, R.array.categorias, gasto.getCategoria());
                 seleccionarEnSpinner(spMetodoPago, R.array.metodos_pago, gasto.getMetodoPago());
+                latitudSeleccionada = gasto.getLatitud();
+                longitudSeleccionada = gasto.getLongitud();
             } else {
+                latitudSeleccionada = null;
+                longitudSeleccionada = null;
                 // Si es nulo (después de eliminar o buscar y no encontrar), vacía los campos
                 etDescripcion.setText("");
                 etMonto.setText("");
@@ -141,9 +186,13 @@ public class MainActivity extends AppCompatActivity {
         viewModel.getListaGastos().observe(this, gastos -> {
             adapter.clear();
             adapter.addAll(gastos);
-            String total = formatoPesos.format(viewModel.calcularTotal(gastos));
-            tvTotal.setText(getString(R.string.total_gastado, total, gastos.size()));
+            //El total se calcula en un hilo en segundo plano (THREAD)
+            viewModel.calcularTotalEnSegundoPlano(gastos);
         });
+
+        //Total calculado en segundo plano
+        viewModel.getTotalGastado().observe(this, total ->
+                tvTotal.setText(getString(R.string.total_gastado, formatoPesos.format(total), adapter.getCount())));
 
         //Mensajes Toast
         viewModel.getToastMessage().observe(this, mensaje -> {
@@ -174,9 +223,9 @@ public class MainActivity extends AppCompatActivity {
             confirmarEliminacion(id);
         });
 
-        //Tocar un gasto de la lista: se muestra en el formulario para editarlo
+        //Tocar un gasto de la lista: INTENT EXPLÍCITO a la pantalla de detalle (con putExtra)
         lvGastos.setOnItemClickListener((parent, view, position, id) ->
-                viewModel.seleccionarGasto(adapter.getItem(position)));
+                detalleLauncher.launch(DetalleGastoActivity.crearIntent(this, adapter.getItem(position))));
 
         //Mantener presionado un gasto de la lista: pide confirmación y se elimina
         lvGastos.setOnItemLongClickListener((parent, view, position, id) -> {
@@ -220,9 +269,59 @@ public class MainActivity extends AppCompatActivity {
         String metodoPago = spMetodoPago.getSelectedItem().toString();
 
         if (esNuevo) {
-            viewModel.crearGasto(id, descripcion, monto, categoria, fecha, metodoPago);
+            //Al crear, se guarda la ubicación actual del dispositivo (GPS)
+            obtenerUbicacion((latitud, longitud) ->
+                    viewModel.crearGasto(id, descripcion, monto, categoria, fecha, metodoPago, latitud, longitud));
         } else {
-            viewModel.actualizarGasto(id, descripcion, monto, categoria, fecha, metodoPago);
+            //Al actualizar, se conserva la ubicación original del gasto
+            viewModel.actualizarGasto(id, descripcion, monto, categoria, fecha, metodoPago,
+                    latitudSeleccionada, longitudSeleccionada);
+        }
+    }
+
+    //Recibe la ubicación obtenida (o null si no hay permiso o señal)
+    private interface UbicacionCallback {
+        void onUbicacion(Double latitud, Double longitud);
+    }
+
+    private boolean tienePermisoUbicacion() {
+        return ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
+                == PackageManager.PERMISSION_GRANTED
+                || ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION)
+                == PackageManager.PERMISSION_GRANTED;
+    }
+
+    //GPS: obtiene la latitud y longitud actual del dispositivo
+    @SuppressLint("MissingPermission") // El permiso se revisa con tienePermisoUbicacion()
+    private void obtenerUbicacion(UbicacionCallback callback) {
+        if (!tienePermisoUbicacion()) {
+            Toast.makeText(this, R.string.gasto_sin_ubicacion, Toast.LENGTH_SHORT).show();
+            callback.onUbicacion(null, null);
+            return;
+        }
+        ubicacionClient.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)
+                .addOnSuccessListener(ubicacion -> {
+                    if (ubicacion != null) {
+                        callback.onUbicacion(ubicacion.getLatitude(), ubicacion.getLongitude());
+                    } else {
+                        Toast.makeText(this, R.string.gasto_sin_ubicacion, Toast.LENGTH_SHORT).show();
+                        callback.onUbicacion(null, null);
+                    }
+                })
+                .addOnFailureListener(e -> {
+                    Toast.makeText(this, R.string.gasto_sin_ubicacion, Toast.LENGTH_SHORT).show();
+                    callback.onUbicacion(null, null);
+                });
+    }
+
+    //Carga en el formulario el gasto que el usuario quiere editar desde el detalle
+    private void cargarEnFormulario(String id) {
+        for (int i = 0; i < adapter.getCount(); i++) {
+            Gasto gasto = adapter.getItem(i);
+            if (gasto != null && gasto.getId().equals(id)) {
+                viewModel.seleccionarGasto(gasto);
+                return;
+            }
         }
     }
 
