@@ -1,27 +1,90 @@
-# 💰 MyWallet — Control de gastos personales
+<div align="center">
 
-Aplicación Android desarrollada en **Java** que permite a cada usuario registrar, consultar, modificar y eliminar sus gastos personales. Los datos se guardan en **Cloud Firestore** y el acceso se protege con **Firebase Authentication** (correo y contraseña).
+# 💰 MyWallet
 
-> Actividad práctica · Desarrollo de aplicaciones móviles
+**Control de gastos personales para Android**
+
+Registra tus gastos con su ubicación, fotografía la boleta y mantén tus datos seguros en la nube.
+
+![Java](https://img.shields.io/badge/Java-11-ED8B00?logo=openjdk&logoColor=white)
+![Android](https://img.shields.io/badge/Android-12%2B%20(API%2031)-3DDC84?logo=android&logoColor=white)
+![Firebase](https://img.shields.io/badge/Firebase-Auth%20%7C%20Firestore-FFCA28?logo=firebase&logoColor=black)
+![Estado](https://img.shields.io/badge/estado-prototipo-orange)
+
+[![Ver video de demostración](https://img.shields.io/badge/▶%20Ver%20video-demostración-red?style=for-the-badge&logo=youtube)](https://youtu.be/4JRzlzqy3IE)
+
+</div>
 
 ---
 
-## 📱 Funcionalidades
+## 📌 Problemática y objetivo
 
-- **Registro e inicio de sesión** con correo y contraseña (Firebase Authentication).
-- **Sesión persistente**: si el usuario ya inició sesión, la app entra directo a sus gastos.
-- **CRUD completo de gastos**:
-  - **Crear**: formulario con ID, descripción, monto, fecha, categoría y método de pago.
-  - **Leer**: lista en tiempo real de los gastos del usuario y búsqueda por ID.
-  - **Actualizar**: al tocar un gasto de la lista se carga en el formulario para editarlo.
-  - **Eliminar**: con el botón Eliminar o manteniendo presionado un gasto de la lista.
-- **Total gastado** y cantidad de registros, calculados automáticamente.
-- **Calendario** (DatePicker) para elegir la fecha.
-- **Validaciones** de campos obligatorios, formato de correo, contraseña mínima, monto numérico mayor a 0 y fecha válida.
-- **Mensajes** (Toast) que informan el resultado de cada operación.
-- **Cierre de sesión**.
+Muchas personas no saben en qué se les va el dinero: anotan sus gastos en papel o en notas sueltas y olvidan dónde y cuándo compraron.
 
-## 🗂️ Modelo de datos
+**MyWallet** busca resolverlo con una app simple que permite:
+
+- Registrar cada gasto con **monto, categoría, fecha, método de pago y ubicación GPS**.
+- Revisar el detalle de cada gasto en un **mapa** y adjuntar una **foto de la boleta**.
+- Compartir un gasto o consultarlo en la web con un toque.
+- Mantener los gastos **privados por usuario** y disponibles desde cualquier dispositivo.
+
+> Proyecto académico — Programación Android, Santo Tomás. Es un **prototipo**: prioriza la funcionalidad y la seguridad de los datos.
+
+---
+
+## ✨ Funcionalidades
+
+| Módulo | Qué hace |
+|---|---|
+| 🔐 **Autenticación** | Registro, inicio y cierre de sesión con correo y contraseña (Firebase Authentication). La sesión se recuerda al reabrir la app. |
+| 🧾 **Gastos (Firestore)** | CRUD completo: crear, buscar, listar en tiempo real, actualizar y eliminar con confirmación. |
+| 📍 **GPS y mapa** | Al crear un gasto se guarda la latitud y longitud del dispositivo, y el detalle lo muestra en un mapa (OpenStreetMap). |
+| 📷 **Multimedia** | Fotografía de la boleta con la cámara y mapa interactivo en el detalle del gasto. |
+| ⚙️ **Segundo plano** | El total gastado se calcula en un hilo aparte (`ExecutorService`) sin bloquear la interfaz. |
+| ✅ **Validaciones** | Campos obligatorios, formato de correo, contraseña mínima, montos numéricos y mayores a 0, fechas válidas e IDs duplicados. |
+
+---
+
+## 🗺️ Mapa de navegación
+
+```mermaid
+flowchart LR
+    L[🔐 LoginActivity] -->|explícito| R[📝 RegistroActivity]
+    L -->|explícito| M[🧾 MainActivity]
+    R -->|explícito| M
+    M -->|explícito + putExtra| D[📍 DetalleGastoActivity]
+    D -->|resultado: editar| M
+    M -->|cerrar sesión| L
+    D -.->|implícitos| X[📷 Cámara · 🗺️ Maps · 📤 Compartir · 🔎 Web · ✉️ Correo]
+```
+
+---
+
+## 🔗 Listado de Intents
+
+### Explícitos
+
+| # | Origen → Destino | Datos transferidos |
+|---|---|---|
+| 1 | `LoginActivity` → `RegistroActivity` | — |
+| 2 | `LoginActivity` / `RegistroActivity` → `MainActivity` | Sesión iniciada |
+| 3 | `MainActivity` → `DetalleGastoActivity` | ID, descripción, monto, categoría, fecha, método de pago, latitud y longitud (`putExtra`) |
+| 4 | `DetalleGastoActivity` → `MainActivity` | ID del gasto a editar (`setResult`) |
+| 5 | `MainActivity` → `LoginActivity` | Cierre de sesión (limpia la pila de Activities) |
+
+### Implícitos (en `DetalleGastoActivity`)
+
+| # | Acción | Intent |
+|---|---|---|
+| 1 | 📷 Fotografiar la boleta | `MediaStore.ACTION_IMAGE_CAPTURE` |
+| 2 | 🗺️ Ver la ubicación en Google Maps | `ACTION_VIEW` con `geo:lat,lng` |
+| 3 | 📤 Compartir el gasto | `ACTION_SEND` (`text/plain`) |
+| 4 | 🔎 Buscar el comercio en la web | `ACTION_VIEW` con `https://` |
+| 5 | ✉️ Contactar a soporte | `ACTION_SENDTO` con `mailto:` |
+
+---
+
+## 💾 Almacenamiento: Cloud Firestore
 
 Cada usuario tiene sus propios gastos, relacionados mediante su **UID** de Firebase Authentication:
 
@@ -29,81 +92,107 @@ Cada usuario tiene sus propios gastos, relacionados mediante su **UID** de Fireb
 usuarios/{uid}/gastos/{idGasto}
 ```
 
-| Campo | Tipo | Descripción |
-|---|---|---|
-| `id` | String | Identificador del gasto (ej: G001) |
-| `descripcion` | String | Detalle del gasto (ej: Almuerzo) |
-| `monto` | Number (entero) | Monto en pesos chilenos, mayor a 0 |
-| `categoria` | String | Comida, Transporte, Hogar, Salud, Entretención, Educación u Otros |
-| `fecha` | String | Formato `dd/MM/aaaa` |
-| `metodoPago` | String | Efectivo, Débito, Crédito o Transferencia |
+| Campo | Tipo |
+|---|---|
+| `id` | String (ej: G001) |
+| `descripcion` | String |
+| `monto` | Entero (CLP), mayor a 0 |
+| `categoria` | String |
+| `fecha` | String `dd/MM/aaaa` |
+| `metodoPago` | String |
+| `latitud`, `longitud` | Número (opcional) |
 
-Las contraseñas **no se guardan en Firestore**: las administra Firebase Authentication.
+La lista se actualiza en **tiempo real** con un `SnapshotListener`, y Firestore mantiene una caché local para seguir mostrando los datos ya cargados.
+
+---
+
+## 🔒 Seguridad
+
+- Las contraseñas las administra **Firebase Authentication**; nunca se guardan en Firestore.
+- **Reglas de Firestore** ([`firestore.rules`](firestore.rules)):
+  - Solo un usuario autenticado puede acceder a datos.
+  - Cada usuario solo lee y modifica su propia ruta (`request.auth.uid == uid`).
+  - Solo se aceptan los campos permitidos, con descripción no vacía y monto entero mayor a 0.
+  - Cualquier otra ruta está bloqueada.
+- Permiso de ubicación solicitado en tiempo de ejecución; si se niega, la app sigue funcionando sin ubicación.
+- Confirmación antes de eliminar y validación de que el gasto exista antes de actualizarlo o borrarlo.
+
+---
 
 ## 🏗️ Arquitectura (MVVM)
 
 ```
 com.devst.misgastos
-├── model/
-│   └── Gasto.java                 → Modelo del documento de Firestore
-├── repositorio/
-│   ├── AuthRepositorio.java       → Registro, login y logout (Firebase Authentication)
-│   └── GastoRepositorio.java      → Operaciones CRUD (Cloud Firestore)
-├── viewmodel/
-│   ├── AuthViewModel.java         → Validaciones de login y registro
-│   └── MainViewModel.java         → Validaciones y lógica de gastos
-└── ui/
-    ├── LoginActivity.java         → Pantalla de inicio de sesión
-    ├── RegistroActivity.java      → Pantalla de registro
-    └── MainActivity.java          → Formulario, lista y total de gastos
+├── model/          Gasto
+├── repositorio/    AuthRepositorio (Authentication) · GastoRepositorio (Firestore)
+├── viewmodel/      AuthViewModel · MainViewModel
+└── ui/             LoginActivity · RegistroActivity · MainActivity · DetalleGastoActivity
 ```
 
-- **Model**: representa los datos.
-- **Repositorio**: único lugar que se comunica con Firebase.
-- **ViewModel**: valida y expone el estado a la vista con `LiveData`.
-- **UI (Activities)**: muestra la información y observa los cambios.
+- **Model:** representa los datos.
+- **Repositorio:** único lugar que se comunica con Firebase.
+- **ViewModel:** valida y expone el estado a la vista con `LiveData`.
+- **UI (Activities):** muestra la información y observa los cambios.
 
-## 🔒 Reglas de seguridad de Firestore
+**Componentes de interfaz:** LinearLayout, ScrollView, CardView, ListView, TextView, EditText, Button, Spinner, ImageView, DatePicker y MapView.
 
-El archivo [`firestore.rules`](firestore.rules) garantiza que:
+---
 
-- Solo un usuario autenticado puede acceder a datos.
-- Cada usuario solo puede leer, crear, modificar y eliminar **sus propios** gastos (`request.auth.uid == uid`).
-- Los datos guardados deben ser válidos: campos permitidos, descripción no vacía, monto entero mayor a 0.
-- Cualquier otra ruta de la base de datos queda bloqueada.
+## 🛠️ Requisitos y versiones
 
-## 🛠️ Tecnologías
+| Elemento | Versión |
+|---|---|
+| Android Studio | Reciente, compatible con AGP 9 |
+| Android Gradle Plugin (AGP) | 9.0.1 |
+| Gradle | 9.2.1 |
+| Java | 11 |
+| `compileSdk` / `targetSdk` | 36 |
+| `minSdk` | 31 (Android 12) |
+| Firebase BoM | 34.4.0 |
+| Play Services Location | 21.3.0 |
+| osmdroid (mapa) | 6.1.20 |
 
-- Java 11 · Android SDK (minSdk 31, targetSdk 36)
-- Android Studio · Gradle (Kotlin DSL)
-- Firebase BoM · Cloud Firestore · Firebase Authentication
-- AndroidX: AppCompat, Material Components, ConstraintLayout, Lifecycle (ViewModel + LiveData)
+---
 
-## 🚀 Cómo ejecutar el proyecto
+## 🚀 Instalación y ejecución
 
 1. Clonar el repositorio:
    ```bash
    git clone https://github.com/FNRVNGDNR/Wallet.git
    ```
 2. Crear un proyecto en [Firebase Console](https://console.firebase.google.com) y registrar una app Android con el paquete `com.devst.misgastos`.
-3. Descargar `google-services.json` y copiarlo en la carpeta `app/` (no se incluye en el repositorio).
+3. Descargar `google-services.json` y copiarlo en `app/` (no se incluye en el repositorio).
 4. En Firebase Console:
-   - **Authentication** → habilitar el proveedor *Correo electrónico/contraseña*.
-   - **Firestore Database** → crear la base de datos y publicar el contenido de `firestore.rules` en la pestaña *Reglas*.
-5. Abrir el proyecto en Android Studio, sincronizar Gradle y ejecutar en un emulador o dispositivo con Android 12 o superior.
+   - **Authentication** → habilitar *Correo electrónico/contraseña*.
+   - **Firestore Database** → crear la base y publicar el contenido de `firestore.rules`.
+5. Abrir el proyecto en Android Studio, sincronizar Gradle y ejecutar en un dispositivo o emulador con **Android 12 o superior**.
+6. En el emulador, definir una ubicación en *Extended Controls → Location* para probar el GPS.
 
-## 🎬 Video de presentación
+**APK:** disponible en la sección [Releases](https://github.com/FNRVNGDNR/Wallet/releases) del repositorio, o generarlo con *Build → Build APK(s)*.
 
-[![Ver video de presentación](https://img.shields.io/badge/Ver%20video-Presentaci%C3%B3n-red?logo=youtube)](https://youtu.be/4JRzlzqy3IE)
+---
 
-En el video se muestra:
+## 🧪 Pasos de prueba
 
-1. Registro de un usuario nuevo.
-2. Inicio de sesión.
-3. Creación, consulta, edición y eliminación de gastos.
-4. Validaciones y mensajes de error.
-5. Los datos guardados en Cloud Firestore y los usuarios en Firebase Authentication.
-6. Cierre de sesión y persistencia de los datos al volver a ingresar.
+| # | Prueba | Pasos | Resultado esperado |
+|---|---|---|---|
+| 1 | Navegación | Login → Registro → Main → Detalle → Editar → Cerrar sesión | Cada pantalla abre con sus datos y vuelve correctamente |
+| 2 | Validaciones | Guardar un gasto con monto vacío, `0` o letras; registrar un correo inválido o una contraseña corta | La app muestra un mensaje de error y no guarda |
+| 3 | CRUD Firestore | Crear, buscar, actualizar y eliminar un gasto; repetir un ID | Los cambios se ven en la lista y en Firebase Console; el ID repetido se rechaza |
+| 4 | GPS e intents | Crear un gasto con ubicación, abrir el detalle y usar los 5 botones | El mapa muestra el punto y cada botón abre la app correspondiente |
+| 5 | Seguridad y permisos | Negar el permiso de ubicación; entrar con otro usuario | Guarda sin ubicación; el segundo usuario no ve los gastos del primero |
+
+---
+
+## 🚧 Próximas mejoras
+
+- Guardar la foto de la boleta y leer sus productos con reconocimiento de texto.
+- Presupuestos por categoría con alertas.
+- Modo sin conexión con base de datos local.
+- Gráficos de gastos por categoría y por mes.
+- Recuperación de contraseña.
+
+---
 
 ## 👤 Autor
 
