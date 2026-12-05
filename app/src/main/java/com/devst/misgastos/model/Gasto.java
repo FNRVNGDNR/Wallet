@@ -10,6 +10,9 @@ public class Gasto {
     private String categoria;
     private String fecha;
     private String metodoPago;
+    // Ubicación GPS donde se registró el gasto (null si no hay permiso o señal)
+    private Double latitud;
+    private Double longitud;
 
     // IMPORTANTE: Constructor vacío requerido por Firestore para deserializar
     public Gasto() {}
@@ -71,6 +74,27 @@ public class Gasto {
 
     public void setMetodoPago(String metodoPago) {
         this.metodoPago = metodoPago;
+    }
+
+    public Double getLatitud() {
+        return latitud;
+    }
+
+    public void setLatitud(Double latitud) {
+        this.latitud = latitud;
+    }
+
+    public Double getLongitud() {
+        return longitud;
+    }
+
+    public void setLongitud(Double longitud) {
+        this.longitud = longitud;
+    }
+
+    // ¿El gasto tiene una ubicación guardada?
+    public boolean tieneUbicacion() {
+        return latitud != null && longitud != null;
     }
 
     // Lo que se muestra en la lista (ListView)

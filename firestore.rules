@@ -23,7 +23,7 @@ service cloud.firestore {
     }
 
     function esGastoValido(gasto) {
-      return gasto.keys().hasOnly(['id', 'descripcion', 'monto', 'categoria', 'fecha', 'metodoPago'])
+      return gasto.keys().hasOnly(['id', 'descripcion', 'monto', 'categoria', 'fecha', 'metodoPago', 'latitud', 'longitud'])
           && gasto.descripcion is string && gasto.descripcion.size() > 0
           && gasto.monto is int && gasto.monto > 0
           && gasto.categoria is string

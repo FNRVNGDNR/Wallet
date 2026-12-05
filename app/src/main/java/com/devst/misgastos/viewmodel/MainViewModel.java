@@ -11,6 +11,8 @@ import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class MainViewModel extends ViewModel {
 
@@ -19,6 +21,10 @@ public class MainViewModel extends ViewModel {
     private final MutableLiveData<Gasto> gastoEncontrado = new MutableLiveData<>();
     private final MutableLiveData<List<Gasto>> listaGastos = new MutableLiveData<>();
     private final MutableLiveData<String> toastMessage = new MutableLiveData<>();
+    private final MutableLiveData<Long> totalGastado = new MutableLiveData<>();
+
+    // THREAD: hilo en segundo plano para los cálculos, así la interfaz no se bloquea
+    private final ExecutorService executor = Executors.newSingleThreadExecutor();
 
     // --- Getters para que la Vista "observe" ---
 
@@ -34,6 +40,10 @@ public class MainViewModel extends ViewModel {
         return toastMessage;
     }
 
+    public LiveData<Long> getTotalGastado() {
+        return totalGastado;
+    }
+
     // --- Métodos (Eventos) que vendrán como solicitud de la Vista ---
 
     public void cargarGastos() {
@@ -42,18 +52,24 @@ public class MainViewModel extends ViewModel {
 
     // CREATE: valida y pide al repositorio crear el gasto
     public void crearGasto(String id, String descripcion, String montoTexto,
-                           String categoria, String fecha, String metodoPago) {
+                           String categoria, String fecha, String metodoPago,
+                           Double latitud, Double longitud) {
         Gasto gasto = validarGasto(id, descripcion, montoTexto, categoria, fecha, metodoPago);
         if (gasto != null) {
+            gasto.setLatitud(latitud);
+            gasto.setLongitud(longitud);
             repository.crearGasto(id, gasto, toastMessage);
         }
     }
 
     // UPDATE: valida y pide al repositorio actualizar el gasto
     public void actualizarGasto(String id, String descripcion, String montoTexto,
-                                String categoria, String fecha, String metodoPago) {
+                                String categoria, String fecha, String metodoPago,
+                                Double latitud, Double longitud) {
         Gasto gasto = validarGasto(id, descripcion, montoTexto, categoria, fecha, metodoPago);
         if (gasto != null) {
+            gasto.setLatitud(latitud);
+            gasto.setLongitud(longitud);
             repository.actualizarGasto(id, gasto, toastMessage);
         }
     }
@@ -109,13 +125,17 @@ public class MainViewModel extends ViewModel {
         gastoEncontrado.setValue(gasto);
     }
 
-    // Suma de todos los montos del usuario
-    public long calcularTotal(List<Gasto> gastos) {
-        long total = 0;
-        for (Gasto gasto : gastos) {
-            total += gasto.getMonto();
-        }
-        return total;
+    // THREAD: suma los montos en segundo plano y entrega el resultado con postValue()
+    // (postValue se usa desde un hilo que no es el principal; setValue solo desde la UI)
+    public void calcularTotalEnSegundoPlano(List<Gasto> gastos) {
+        List<Gasto> copia = new java.util.ArrayList<>(gastos);
+        executor.execute(() -> {
+            long total = 0;
+            for (Gasto gasto : copia) {
+                total += gasto.getMonto();
+            }
+            totalGastado.postValue(total);
+        });
     }
 
     // Comprueba que la fecha exista y tenga el formato dd/MM/yyyy
@@ -141,5 +161,6 @@ public class MainViewModel extends ViewModel {
     protected void onCleared() {
         super.onCleared();
         repository.stopListening();
+        executor.shutdown(); // Libera el hilo al cerrar la pantalla
     }
 }
