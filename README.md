@@ -11,7 +11,7 @@ Registra tus gastos con su ubicación, fotografía la boleta y mantén tus datos
 ![Firebase](https://img.shields.io/badge/Firebase-Auth%20%7C%20Firestore-FFCA28?logo=firebase&logoColor=black)
 ![Estado](https://img.shields.io/badge/estado-prototipo-orange)
 
-[![Ver video de demostración](https://img.shields.io/badge/▶%20Ver%20video-demostración-red?style=for-the-badge&logo=youtube)](https://youtu.be/4JRzlzqy3IE)
+[![Ver video de demostración](https://img.shields.io/badge/▶%20Ver%20video-demostración-red?style=for-the-badge&logo=youtube)](https://youtu.be/FrIo5zCKtKU)
 
 </div>
 
@@ -191,6 +191,7 @@ com.devst.misgastos
 - Modo sin conexión con base de datos local.
 - Gráficos de gastos por categoría y por mes.
 - Recuperación de contraseña.
+- Rediseño de la interfaz con Material 3: lista con tarjetas (RecyclerView), colores propios, modo oscuro y pantallas más intuitivas.
 
 ---
 
